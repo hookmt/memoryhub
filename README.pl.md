@@ -4,7 +4,7 @@ MemoryHub to eksperymentalna lokalna pamięć długoterminowa dla asystentów AI
 
 **[Instalacja ręczna](docs/INSTALACJA.md) | [Instalacja z pomocą agenta AI](AGENT_SETUP.md) | [Architektura i ograniczenia](docs/ARCHITECTURE.md) | [English](README.md)**
 
-To robocza wersja przygotowana na podstawie systemu używanego w codziennej pracy. Nie przeszła jeszcze niezależnego przeglądu przed publikacją ani pełnej instalacji na osobnym, czystym komputerze. Opisy narzędzi są obecnie po polsku, a działanie z innymi językami i klientami wymaga sprawdzenia.
+To eksperymentalna wersja przygotowana na podstawie systemu używanego w codziennej pracy. Nie przeszła niezależnego przeglądu ani pełnej instalacji na osobnym, czystym komputerze. Opisy narzędzi są obecnie po polsku, a działanie z innymi językami i klientami wymaga sprawdzenia.
 
 ## Co potrafi
 
@@ -35,4 +35,4 @@ Obie konfiguracje korzystają z `shared_memory.db` oraz odpowiednio `alpha_memor
 
 ## Pochodzenie i licencja
 
-Projekt powstawał z wykorzystaniem analizy [claude-mem](https://github.com/thedotmack/claude-mem). Przegląd pochodzenia elementów i zgodności licencji pozostaje otwarty przed publikacją: [NOTICE](NOTICE.md). Dla naszej części przewidziano licencję MIT, z zastrzeżeniem tego przeglądu.
+Projekt powstawał z wykorzystaniem analizy [claude-mem](https://github.com/thedotmack/claude-mem). Zakres przeglądu pochodzenia i zachowane informacje o licencji upstream opisuje [NOTICE](NOTICE.md). Nasz kod udostępniamy na licencji MIT, zachowując dołączone informacje o projekcie referencyjnym.

@@ -1,7 +1,5 @@
-# Provenance and publication review
+# Provenance and third-party notices
 
-MemoryHub was developed as a Python proof of concept after researching the architecture of [claude-mem](https://github.com/thedotmack/claude-mem). The project record references its Apache-2.0 licensed source and documentation. This working copy does not include the claude-mem source tree.
+MemoryHub was developed as a Python prototype after studying the architecture, SQLite schema and search approach of [claude-mem](https://github.com/thedotmack/claude-mem). The source reviewed locally identified commit `d3f65553a700c4bdf0118a93f0e7cb57f8d0d14f` and included an Apache-2.0 license and NOTICE. Its source tree is not included in this repository.
 
-**Before publication:** independently review code and design provenance, determine whether any copied or adapted third-party material requires attribution, notices or different licensing, and preserve any applicable notices. Do not assume that similarity of ideas alone settles provenance or that the provisional MIT license covers material owned by another author. The Apache-2.0 license text is included as a reference in `licenses/Apache-2.0.txt`; inclusion does not assert that every file in this repository is Apache-licensed.
-
-This is a local preparation, not confirmation that the project is legally or technically ready for public release.
+The project record describes a Python implementation created after that research. A limited comparison of long matching source lines found a common SQLite FTS5 virtual-table declaration; this is not a complete analysis of code provenance or a legal opinion. We retain the upstream [NOTICE](licenses/CLAUDE_MEM_NOTICE.txt) and [Apache-2.0 license text](licenses/Apache-2.0.txt), alongside the MIT license for this repository. If additional third-party material is identified, its applicable attribution and license terms must be preserved.

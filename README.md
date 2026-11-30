@@ -4,7 +4,7 @@ MemoryHub is an experimental local long-term memory service for AI assistants. I
 
 **[Instrukcja po polsku](README.pl.md) | [Manual installation](docs/INSTALL.md) | [AI-assisted setup](AGENT_SETUP.md) | [Architecture and limitations](docs/ARCHITECTURE.md)**
 
-This is a development snapshot prepared from a system used in daily work. It has not yet been independently reviewed for publication or installed end-to-end on a separate clean machine. The code and tools currently use Polish descriptions; support for other languages and clients is not guaranteed.
+This is an experimental release prepared from a system used in daily work. It has not been independently reviewed or installed end-to-end on a separate clean machine. The code and tools currently use Polish descriptions; support for other languages and clients is not guaranteed.
 
 ## How it works
 
@@ -35,6 +35,6 @@ To ask an AI agent for help, use the [setup interview](AGENT_SETUP.md). It asks 
 
 ## Project status
 
-The synthetic tests exercise the engine, MCP stdio, scopes and conflicting IDs. Source and design were developed with reference to the open-source [claude-mem](https://github.com/thedotmack/claude-mem) project; review of third-party provenance and licensing remains open before publication. See [NOTICE](NOTICE.md). No external hosting, HACS integration or automatic installation is provided.
+The synthetic tests exercise the engine, MCP stdio, scopes and conflicting IDs. Source and design were developed with reference to the open-source [claude-mem](https://github.com/thedotmack/claude-mem) project; the documented provenance review and preserved upstream notices are described in [NOTICE](NOTICE.md). No external hosting, HACS integration or automatic installation is provided.
 
-The intended license for this working repository is MIT, subject to the provenance review described above.
+The repository is distributed under the MIT license; third-party notices and the Apache-2.0 reference are retained in [NOTICE](NOTICE.md).
