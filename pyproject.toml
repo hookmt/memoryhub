@@ -1,0 +1,9 @@
+[project]
+name = "memoryhub-experimental"
+version = "0.1.0"
+description = "Experimental local MCP memory service"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+fastmcp = ["fastmcp"]
