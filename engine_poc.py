@@ -12,6 +12,7 @@ Architektura v0.2 (po II rewizji bezpieczeństwa i izolacji):
 - Rozgraniczenie kontekstu (demarcation block) jako pasywna bariera formatująca
 """
 import sqlite3
+from sqlite_paths import sqlite_readonly_uri
 import re
 import uuid
 import hashlib
@@ -189,7 +190,7 @@ class MemoryEngine:
                 self._init_db(read_only=True)
             else:
                 abs_path = os.path.abspath(self.db_path).replace("\\", "/")
-                self.conn = sqlite3.connect(f"file:{abs_path}?mode=ro", uri=True)
+                self.conn = sqlite3.connect(sqlite_readonly_uri(abs_path), uri=True)
                 self.conn.row_factory = sqlite3.Row
         else:
             self.conn = sqlite3.connect(self.db_path)
@@ -551,7 +552,7 @@ class MemoryEngine:
         cur.execute(sql, item_ids)
         return [dict(row) for row in cur.fetchall()]
 
-    def deprecate(self, item_id: str, superseded_by_id: Optional[str] = None) -> bool:
+    def deprecate(self, item_id: str, superseded_by_id: Optional[str] = None, auto_commit: bool = True) -> bool:
         """
         Oznacza wpis jako zastąpiony.
         Waliduje pola wejściowe pod kątem P04.
@@ -572,7 +573,8 @@ class MemoryEngine:
             SET status = 'zastapiony', superseded_by = ?
             WHERE id = ?
         """, (superseded_by_id, item_id))
-        self.conn.commit()
+        if auto_commit:
+            self.conn.commit()
         return cur.rowcount > 0
 
     def purge(self, item_id: str) -> bool:
@@ -677,7 +679,7 @@ Tagi: {d['tags']}
             cur.execute("VACUUM INTO ?", (tmp_backup,))
             
             # 4. Weryfikacja integralności utworzonego pliku tymczasowego przed podmianą
-            conn_chk = sqlite3.connect(f"file:{tmp_backup}?mode=ro", uri=True)
+            conn_chk = sqlite3.connect(sqlite_readonly_uri(tmp_backup), uri=True)
             try:
                 chk = conn_chk.execute("PRAGMA integrity_check;").fetchone()[0]
                 if chk != "ok":

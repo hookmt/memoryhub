@@ -54,3 +54,10 @@ Kopia: `python <KOD>/backup_memory.py --memory-dir <BAZY> --backup-dir <KOPIE>`.
 Przed odtwarzaniem zakończ wszystkie procesy korzystające z danej bazy. Zabezpiecz aktualny katalog i sprawdź wybraną kopię na osobnym pliku. Dopiero wtedy przywróć ją pod właściwą nazwą, zachowując możliwość powrotu do poprzedniego stanu. Stare pliki WAL/SHM mogą zawierać niezapisane dane: nie kasuj ich w ciemno ani nie mieszaj z odtwarzaną kopią. Procedurę odtworzenia należy dopasować do środowiska i sprawdzić przed awarią.
 
 Jeśli klient nie widzi narzędzi, sprawdź pełną ścieżkę do Pythona i kodu, argumenty, FTS5 oraz log klienta bez ujawniania sekretów. Jeśli wyszukiwanie nie zwraca wpisu, użyj `mem_list` i zweryfikuj projekt, status oraz zakres. Narzędzie działa na metadanych, a paginacja przy równoczesnych zmianach nie jest zamrożoną migawką.
+
+
+## Pamięć wątków
+
+Pamięć wątków wymaga opcji `--memory-dir`. Po ponownym uruchomieniu klienta sprawdź narzędzia `mem_thread_init`, `mem_thread_save`, `mem_thread_read`, `mem_thread_list` i `mem_thread_update_meta`. Agent musi jawnie ich używać. W `mem_thread_init` podaj projekt, tytuł i trwały identyfikator rozmowy, a gdy go brak, jawny unikalny `idempotency_key` i zachowaj zwrócony identyfikator. Przekaż właściwy identyfikator przy zapisie i odczycie przykładowego checkpointu. Nie zastępuj identyfikatora rozmowy identyfikatorem innej sesji.
+
+Skrypt kopii zapisuje także bazy wątków wszystkich rozpoznanych agentów w wybranym katalogu. Uruchamiaj go tylko, gdy masz prawo wykonać kopie tych danych. Ćwicz odtwarzanie w oddzielnym katalogu i zachowaj bieżące pliki. Lokalny podgląd obejmuje treść checkpointów, a automatyczny eksport sieciowy jest wyłączony.

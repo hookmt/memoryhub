@@ -26,6 +26,8 @@ import sys
 import os
 import json
 import argparse
+import socket
+import subprocess
 from typing import List, Dict, Any, Optional, Union
 
 # Wymuszenie kodowania UTF-8 na stdio (kluczowe na Windowsie, gdzie domyślnie jest cp1250)
@@ -51,6 +53,10 @@ from engine_poc import (
 )
 
 DEFAULT_DB_PATH = ":memory:"
+def _trigger_qnap_web_refresh(engine: Union[MemoryEngine, MemoryHub]) -> None:
+    """Public edition does not export private data automatically."""
+    return
+
 # Schematy narzędzi dla natywnego trybu MCP
 TOOLS_DEFINITIONS = [
     {
@@ -67,7 +73,7 @@ TOOLS_DEFINITIONS = [
             "properties": {
                 "project": {
                     "type": "string",
-                    "description": "Opcjonalny filtr organizacyjny projektu (np. 'PROJECT_ALPHA', 'PROJECT_BETA', 'GLOBAL')."
+                    "description": "Opcjonalny filtr organizacyjny projektu (np. 'HOME', 'PROJECT', 'GLOBAL')."
                 },
                 "status": {
                     "type": "string",
@@ -105,7 +111,7 @@ TOOLS_DEFINITIONS = [
                 },
                 "project": {
                     "type": "string",
-                    "description": "Opcjonalny filtr organizacyjny projektu (np. 'PROJECT_ALPHA', 'PROJECT_BETA', 'GLOBAL'). Jeśli brak, przeszukuje wszystkie wpisy."
+                    "description": "Opcjonalny filtr organizacyjny projektu (np. 'HOME', 'PROJECT', 'GLOBAL'). Jeśli brak, przeszukuje wszystkie wpisy."
                 },
                 "limit": {
                     "type": "integer",
@@ -158,7 +164,7 @@ TOOLS_DEFINITIONS = [
             "properties": {
                 "project": {
                     "type": "string",
-                    "description": "Identyfikator projektu (np. 'PROJECT_ALPHA', 'PROJECT_BETA', 'GLOBAL')."
+                    "description": "Identyfikator projektu (np. 'HOME', 'PROJECT', 'GLOBAL')."
                 },
                 "title": {
                     "type": "string",
@@ -170,7 +176,7 @@ TOOLS_DEFINITIONS = [
                 },
                 "source_ref": {
                     "type": "string",
-                    "description": "Odnośnik do kanonicznego źródła (np. 'NOTATNIK.md:L120', 'guide.md#section')."
+                    "description": "Odnośnik do kanonicznego źródła (np. 'NOTATNIK.md:L120', 'docs/procedure.md#section')."
                 },
                 "tags": {
                     "type": "array",
@@ -179,7 +185,7 @@ TOOLS_DEFINITIONS = [
                 },
                 "author": {
                     "type": "string",
-                    "description": "Autor wpisu ('AG', 'Codex', 'User'). Domyślnie 'AG'.",
+                    "description": "Autor wpisu ('agent', 'user'). Domyślnie 'AG'.",
                     "default": "AG"
                 },
                 "entry_type": {
@@ -257,6 +263,32 @@ TOOLS_DEFINITIONS = [
     }
 ]
 
+# Wątki wymagają jawnej tożsamości rozmowy w każdym wywołaniu.
+_THREAD_FIELDS = {
+    "project": {"type":"string"}, "title": {"type":"string"}, "content": {"type":"string"},
+    "source_conversation_id": {"type":"string"}, "idempotency_key": {"type":"string"},
+    "request_id": {"type":"string"}, "initial_note": {"type":"string"}, "entry_type": {"type":"string"},
+    "source_ref": {"type":"string"}, "supersede_id": {"type":"string"}, "promoted_to": {"type":"string"},
+    "thread_slug": {"type":"string"}, "query": {"type":"string"}, "status": {"type":"string"},
+    "owner_agent": {"type":"string"}, "distilled_at": {"type":"string"},
+    "item_ids": {"type":"array","items":{"type":"string"}}, "tags": {"type":"array","items":{"type":"string"}},
+    "include_deprecated": {"type":"boolean"}, "allow_other_agent": {"type":"boolean"},
+    "include_other_agent": {"type":"boolean"}, "limit": {"type":"integer"}, "offset": {"type":"integer"}
+}
+for _name, _fields, _required in (
+    ("mem_thread_init", "project title source_conversation_id idempotency_key initial_note request_id", "project title"),
+    ("mem_thread_save", "source_conversation_id title content project entry_type tags source_ref supersede_id request_id promoted_to", "source_conversation_id title content"),
+    ("mem_thread_update_meta", "source_conversation_id title status request_id distilled_at", "source_conversation_id"),
+    ("mem_thread_list", "project status query limit offset include_other_agent", ""),
+    ("mem_thread_read", "source_conversation_id thread_slug query item_ids include_deprecated allow_other_agent owner_agent", ""),
+):
+    TOOLS_DEFINITIONS.append({"name":_name, "description":"Pamięć wątku; cudzy odczyt wyłącznie za zgodą właściciela.",
+      "inputSchema":{"type":"object", "properties":{f:_THREAD_FIELDS[f] for f in _fields.split()}, "required":_required.split()}})
+for _tool in TOOLS_DEFINITIONS:
+    if _tool["name"] == "mem_purge":
+        _tool["inputSchema"]["properties"]["source_conversation_id"] = {"type":"string"}
+        _tool["description"] += " Dla scope=thread wymagany source_conversation_id. Usunięcie nie usuwa historycznych kopii ani HTML."
+
 def _parse_strict_int(val: Any, name: str) -> int:
     """Wymusza ścisły typ int (odrzuca bool, float, str)."""
     if isinstance(val, bool) or not isinstance(val, int):
@@ -275,7 +307,42 @@ def _validate_single_db_read_scope(scope: Any) -> None:
 
 def handle_tool_call(engine: Union[MemoryEngine, MemoryHub], name: str, args: Dict[str, Any]) -> str:
     """Wspólny handler wywołań narzędzi dla obu trybów transportu."""
-    if name == "mem_list":
+    if name.startswith("mem_thread_") or (name == "mem_purge" and args.get("scope") == "thread"):
+        try:
+            if not isinstance(engine, MemoryHub):
+                raise ValueError("Pamięć wątków wymaga --memory-dir")
+            schema = next((t["inputSchema"] for t in TOOLS_DEFINITIONS if t["name"] == name), None)
+            if schema is None: raise ValueError("Nieznane narzędzie")
+            unknown = set(args) - set(schema["properties"])
+            if unknown: raise ValueError("Nieznane argumenty: " + ", ".join(sorted(unknown)))
+            for field, value in args.items():
+                if value is None: continue
+                typ = schema["properties"][field].get("type")
+                valid = ((typ == "boolean" and type(value) is bool) or
+                         (typ == "integer" and type(value) is int) or
+                         (typ == "string" and isinstance(value, str)) or
+                         (typ == "array" and isinstance(value, list) and all(isinstance(v,str) for v in value)))
+                if not valid: raise ValueError("Nieprawidłowy typ argumentu: " + field)
+            from thread_memory import ThreadMemoryManager
+            manager = ThreadMemoryManager(engine.memory_dir, engine.agent_id, host=getattr(engine, "thread_host", None), read_only=name in ("mem_thread_list", "mem_thread_read"))
+            dispatch = {"mem_thread_init": manager.init, "mem_thread_save": manager.save,
+                        "mem_thread_update_meta": manager.update_meta, "mem_thread_list": manager.list,
+                        "mem_thread_read": manager.read}
+            if name == "mem_purge":
+                result = manager.purge(args.get("source_conversation_id", ""), args.get("item_id", ""))
+            else:
+                result = dispatch[name](**args)
+            if name == "mem_purge" and not result:
+                return json.dumps({"status":"not_found", "result":False}, ensure_ascii=False)
+            if name in ("mem_thread_init", "mem_thread_save", "mem_thread_update_meta", "mem_purge"):
+                _trigger_qnap_web_refresh(engine)
+            return json.dumps({"status":"ok", "result":result}, ensure_ascii=False, indent=2)
+        except SecurityException as err:
+            return json.dumps({"status":"security_rejected", "error":str(err)}, ensure_ascii=False)
+        except Exception as err:
+            return json.dumps({"status":"error", "error":f"{type(err).__name__}: {err}"}, ensure_ascii=False)
+
+    elif name == "mem_list":
         project = args.get("project") or None
         status = args.get("status", "all")
         scope = args.get("scope", "all")
@@ -365,6 +432,7 @@ def handle_tool_call(engine: Union[MemoryEngine, MemoryHub], name: str, args: Di
                     created_at=args.get("created_at"),
                     last_verified_at=args.get("last_verified_at")
                 )
+            _trigger_qnap_web_refresh(engine)
             return json.dumps({"status": "ok", "message": f"Wpis zapisany pomyślnie pod ID: {item_id}", "item_id": item_id, "scope": scope}, ensure_ascii=False, indent=2)
         except SecurityException as sec_err:
             return json.dumps({"status": "security_rejected", "error": str(sec_err)}, ensure_ascii=False, indent=2)
@@ -386,6 +454,7 @@ def handle_tool_call(engine: Union[MemoryEngine, MemoryHub], name: str, args: Di
                     )
                 success = engine.deprecate(item_id, superseded_by)
             if success:
+                _trigger_qnap_web_refresh(engine)
                 return json.dumps({"status": "ok", "message": f"Wpis {item_id} oznaczony jako zastąpiony."}, ensure_ascii=False, indent=2)
             return json.dumps({"status": "not_found", "message": f"Nie odnaleziono wpisu {item_id}."}, ensure_ascii=False, indent=2)
         except SecurityException as sec_err:
@@ -411,6 +480,7 @@ def handle_tool_call(engine: Union[MemoryEngine, MemoryHub], name: str, args: Di
                     )
                 success = engine.purge(item_id)
             if success:
+                _trigger_qnap_web_refresh(engine)
                 return json.dumps({"status": "ok", "message": f"Wpis {item_id} usunięty z tabeli SQLite i indeksu FTS5 (secure_delete włączone; z zastrzeżeniem ograniczeń WAL/migawek)."}, ensure_ascii=False, indent=2)
             return json.dumps({"status": "not_found", "message": f"Nie odnaleziono wpisu {item_id}."}, ensure_ascii=False, indent=2)
         except SecurityException as sec_err:
@@ -426,7 +496,7 @@ def handle_tool_call(engine: Union[MemoryEngine, MemoryHub], name: str, args: Di
         return json.dumps({"status": "unknown_tool", "error": f"Nieznane narzędzie: {name}"}, ensure_ascii=False, indent=2)
 
 
-def run_native_stdio_server(db_path: Optional[str] = None, memory_dir: Optional[str] = None, agent: str = "ag"):
+def run_native_stdio_server(db_path: Optional[str] = None, memory_dir: Optional[str] = None, agent: str = "ag", host: Optional[str] = None):
     """
     Natywny serwer MCP działający w pętli JSON-RPC 2.0 przez stdio.
     Zero zależności zewnętrznych.
@@ -435,6 +505,10 @@ def run_native_stdio_server(db_path: Optional[str] = None, memory_dir: Optional[
     """
     if memory_dir:
         engine = MemoryHub(memory_dir=memory_dir, agent_id=agent)
+        engine.thread_host = host
+        if agent:
+            from thread_memory import ThreadMemoryManager
+            ThreadMemoryManager(memory_dir, engine.agent_id, host=host).reconcile()
     else:
         engine = MemoryEngine(db_path=db_path or DEFAULT_DB_PATH)
     stdin = sys.stdin
@@ -497,7 +571,7 @@ def run_native_stdio_server(db_path: Optional[str] = None, memory_dir: Optional[
                         },
                         "serverInfo": {
                             "name": "ag-codex-memory",
-                            "version": "0.2.0"
+                            "version": "0.3.0"
                         }
                     }
                 }
@@ -590,17 +664,21 @@ def run_native_stdio_server(db_path: Optional[str] = None, memory_dir: Optional[
                 pass
 
 
-def run_fastmcp_server(db_path: Optional[str] = None, memory_dir: Optional[str] = None, agent: str = "ag"):
+def run_fastmcp_server(db_path: Optional[str] = None, memory_dir: Optional[str] = None, agent: str = "ag", host: Optional[str] = None):
     """Opcjonalny tryb serwera z użyciem biblioteki fastmcp."""
     try:
         from fastmcp import FastMCP
     except ImportError:
         sys.stderr.write("Brak zainstalowanej biblioteki fastmcp. Uruchamianie w trybie natywnym stdio.\n")
-        run_native_stdio_server(db_path=db_path, memory_dir=memory_dir, agent=agent)
+        run_native_stdio_server(db_path=db_path, memory_dir=memory_dir, agent=agent, host=host)
         return
 
     if memory_dir:
         engine = MemoryHub(memory_dir=memory_dir, agent_id=agent)
+        engine.thread_host = host
+        if agent:
+            from thread_memory import ThreadMemoryManager
+            ThreadMemoryManager(memory_dir, engine.agent_id, host=host).reconcile()
     else:
         engine = MemoryEngine(db_path=db_path or DEFAULT_DB_PATH)
     server = FastMCP("ag-codex-memory")
@@ -641,8 +719,28 @@ def run_fastmcp_server(db_path: Optional[str] = None, memory_dir: Optional[str] 
         return handle_tool_call(engine, "mem_deprecate", {"item_id": item_id, "superseded_by": superseded_by, "scope": scope or None})
 
     @server.tool(name="mem_purge", description="Usuwa wpis z tabeli SQLite (secure_delete) oraz indeksu FTS5 (fail-closed przy kolizji ID bez scope).")
-    def mem_purge(item_id: str, scope: str = "") -> str:
-        return handle_tool_call(engine, "mem_purge", {"item_id": item_id, "scope": scope or None})
+    def mem_purge(item_id: str, scope: str = "", source_conversation_id: str = "") -> str:
+        return handle_tool_call(engine, "mem_purge", {"item_id": item_id, "scope": scope or None, "source_conversation_id": source_conversation_id or None})
+
+    @server.tool(name="mem_thread_init")
+    def mem_thread_init(project: str, title: str, source_conversation_id: str = "", idempotency_key: str = "", initial_note: str = "", request_id: str = "") -> str:
+        return handle_tool_call(engine, "mem_thread_init", {"project":project,"title":title,"source_conversation_id":source_conversation_id or None,"idempotency_key":idempotency_key or None,"initial_note":initial_note or None,"request_id":request_id or None})
+
+    @server.tool(name="mem_thread_save")
+    def mem_thread_save(source_conversation_id: str, title: str, content: str, project: str = "", entry_type: str = "checkpoint", tags: Optional[List[str]] = None, source_ref: str = "watek", supersede_id: str = "", request_id: str = "", promoted_to: str = "") -> str:
+        return handle_tool_call(engine, "mem_thread_save", {"source_conversation_id":source_conversation_id,"title":title,"content":content,"project":project or None,"entry_type":entry_type,"tags":tags or [],"source_ref":source_ref,"supersede_id":supersede_id or None,"request_id":request_id or None,"promoted_to":promoted_to or None})
+
+    @server.tool(name="mem_thread_update_meta")
+    def mem_thread_update_meta(source_conversation_id: str, title: str = "", status: str = "", request_id: str = "", distilled_at: str = "") -> str:
+        return handle_tool_call(engine, "mem_thread_update_meta", {"source_conversation_id":source_conversation_id,"title":title or None,"status":status or None,"request_id":request_id or None,"distilled_at":distilled_at or None})
+
+    @server.tool(name="mem_thread_list")
+    def mem_thread_list(project: str = "", status: str = "all", query: str = "", limit: int = 15, offset: int = 0, include_other_agent: bool = False) -> str:
+        return handle_tool_call(engine, "mem_thread_list", {"project":project or None,"status":status,"query":query or None,"limit":limit,"offset":offset,"include_other_agent":include_other_agent})
+
+    @server.tool(name="mem_thread_read")
+    def mem_thread_read(source_conversation_id: str = "", thread_slug: str = "", query: str = "", item_ids: Optional[List[str]] = None, include_deprecated: bool = False, allow_other_agent: bool = False, owner_agent: str = "") -> str:
+        return handle_tool_call(engine, "mem_thread_read", {"source_conversation_id":source_conversation_id or None,"thread_slug":thread_slug or None,"query":query or None,"item_ids":item_ids,"include_deprecated":include_deprecated,"allow_other_agent":allow_other_agent,"owner_agent":owner_agent or None})
 
     server.run(transport="stdio")
 
@@ -650,12 +748,13 @@ def run_fastmcp_server(db_path: Optional[str] = None, memory_dir: Optional[str] 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Serwer MCP Pamięci Długoterminowej ag-mem / codex-mem")
     parser.add_argument("--db-path", default=None, help="Ścieżka do pojedynczej bazy SQLite (domyślnie :memory:)")
-    parser.add_argument("--memory-dir", default=None, help="Katalog baz dla architektury 3 baz (np. <memory-dir>)")
-    parser.add_argument("--agent", default="ag", help="Tożsamość agenta dla bazy prywatnej (np. ag, codex, nova; walidowana przez MemoryHub)")
+    parser.add_argument("--memory-dir", default=None, help="Katalog baz dla architektury 3 baz (np. /path/to/memory)")
+    parser.add_argument("--agent", default="ag", help="Tożsamość agenta dla bazy prywatnej (np. alpha, beta; walidowana przez MemoryHub)")
+    parser.add_argument("--host", default=None, help="Identyfikator stacji (opcjonalnie, np. w testach)")
     parser.add_argument("--fastmcp", action="store_true", help="Wymuś użycie biblioteki FastMCP zamiast natywnego stdio")
     args = parser.parse_args()
 
     if args.fastmcp:
-        run_fastmcp_server(db_path=args.db_path, memory_dir=args.memory_dir, agent=args.agent)
+        run_fastmcp_server(db_path=args.db_path, memory_dir=args.memory_dir, agent=args.agent, host=args.host)
     else:
-        run_native_stdio_server(db_path=args.db_path, memory_dir=args.memory_dir, agent=args.agent)
+        run_native_stdio_server(db_path=args.db_path, memory_dir=args.memory_dir, agent=args.agent, host=args.host)

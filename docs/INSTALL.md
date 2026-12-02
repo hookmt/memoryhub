@@ -54,3 +54,10 @@ Backup: `python <CODE>/backup_memory.py --memory-dir <DATA> --backup-dir <BACKUP
 Stop all processes using the database before a restore. Preserve the current directory and validate the selected backup separately before restoring it under the intended name. Old WAL/SHM files can contain uncheckpointed data: do not delete them blindly or mix them with the restored copy. Adapt and rehearse your recovery procedure for your environment.
 
 If the client cannot see the tools, verify Python and code paths, arguments, FTS5, and client logs without disclosing credentials. If search misses an entry, use `mem_list` and check project, status and scope. Pagination is not a frozen snapshot while the database changes.
+
+
+## 7. Thread memory (optional)
+
+Thread memory requires `--memory-dir`; it is unavailable in single-database mode. After reloading your MCP client, confirm it exposes `mem_thread_init`, `mem_thread_save`, `mem_thread_read`, `mem_thread_list`, and `mem_thread_update_meta`. Your assistant must explicitly call these tools. Initialize with `project`, `title`, and a stable `source_conversation_id`, or an explicit unique `idempotency_key` if the client cannot provide a reliable ID. Retain the returned identifier. Pass the correct `source_conversation_id` to save and read a synthetic checkpoint, then verify the result. Never infer a conversation ID from an unrelated session ID.
+
+The backup command also snapshots databases under the thread directory. It processes all recognized agent directories in the chosen memory directory; run it only where you are authorized to back up all those files. Test restoration in a separate directory and preserve existing files. The local viewer includes checkpoint content, while network export is disabled in this public package.

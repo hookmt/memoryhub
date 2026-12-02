@@ -36,3 +36,10 @@ Obie konfiguracje korzystają z `shared_memory.db` oraz odpowiednio `alpha_memor
 ## Pochodzenie i licencja
 
 Projekt powstawał z wykorzystaniem analizy [claude-mem](https://github.com/thedotmack/claude-mem). Zakres przeglądu pochodzenia i zachowane informacje o licencji upstream opisuje [NOTICE](NOTICE.md). Nasz kod udostępniamy na licencji MIT, zachowując dołączone informacje o projekcie referencyjnym.
+
+
+## Pamięć wątków w wersji 0.3.0
+
+W trybie wielu baz każdy agent może zapisywać checkpointy rozmowy w osobnej bazie SQLite. `mem_thread_init` przyjmuje stabilny identyfikator rozmowy albo jawny `idempotency_key`, gdy nie ma wiarygodnego identyfikatora. Do zapisu, odczytu i zmiany metadanych przekazuj jawnie identyfikator właściwego wątku. `mem_thread_list` pokazuje metadane. Zapisy tworzy agent świadomie, rozmowy nie są zapisywane automatycznie. Indeks jest odtwarzalny, a kopia wątków wykorzystuje migawki SQLite.
+
+Izolacja agentów działa na poziomie aplikacji, nie uprawnień systemu. Klient musi udostępniać narzędzia i przekazywać agentowi instrukcję zapisu checkpointów. W instalacji autora sprawdzono zapis i odczyt przez Codexa po restarcie; integracja Antigravity nie została jeszcze potwierdzona. Wersja publiczna nie publikuje automatycznie danych w sieciowym portalu. Nie wykonano pełnych testów wszystkich modułów z bazami na udziałach UNC.

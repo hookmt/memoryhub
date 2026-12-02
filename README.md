@@ -6,6 +6,12 @@ MemoryHub is an experimental local long-term memory service for AI assistants. I
 
 This is an experimental release prepared from a system used in daily work. It has not been independently reviewed or installed end-to-end on a separate clean machine. The code and tools currently use Polish descriptions; support for other languages and clients is not guaranteed.
 
+## Thread Memory in v0.3.0
+
+In multi-database mode each agent can maintain a separate SQLite database per conversation. Use `mem_thread_init` with a stable client conversation ID (or an explicit `idempotency_key` when no reliable ID is available), then pass the returned or original ID explicitly to `mem_thread_save`, `mem_thread_read`, and `mem_thread_update_meta`. `mem_thread_list` lists thread metadata. Checkpoints are explicitly saved by the assistant; conversations are not recorded automatically. A rebuildable index tracks projects and thread metadata. Thread backups use SQLite snapshots and can be restored independently.
+
+Thread databases are agent-scoped by application logic, not filesystem permissions. Clients must supply a verified conversation ID; session IDs are not necessarily conversation IDs. A client must be configured to use the tools and give its assistant instructions to save checkpoints. On the author's Codex installation, thread initialization, saving and reading were checked after a restart. Antigravity integration has not yet been verified. This public package uses generic agent names and does not automatically export to a network web portal. SQLite database paths on UNC shares have not been comprehensively tested.
+
 ## How it works
 
 - A single SQLite database can be used for one assistant, or a local shared database can be combined with a separate private database for each agent ID.
