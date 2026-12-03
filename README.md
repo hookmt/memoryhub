@@ -1,10 +1,36 @@
 # MemoryHub
 
-MemoryHub is an experimental local long-term memory service for AI assistants. It uses SQLite and FTS5 and exposes memory tools through a lightweight MCP server over standard input and output. Assistants can retrieve earlier notes, decisions and project context without placing the whole database in every conversation.
+### Memory for your AI assistant
+
+Six months ago, you and your assistant worked on a project. You solved a problem, agreed on how to work together, and made important decisions. Today you start a new conversation and return to a similar task.
+
+MemoryHub helps an assistant **find information saved during earlier conversations** and use it in the current task. You do not have to remember which chat contained a decision or explain the whole project again. It can hold project notes, practical reminders, and tried procedures.
+
+For an entry to help in a new chat, the assistant must first save it in memory available to that conversation, such as project or shared memory. MemoryHub does not automatically search your complete chat history. Individual thread memories have their own access scope.
 
 **[Instrukcja po polsku](README.pl.md) | [Manual installation](docs/INSTALL.md) | [AI-assisted setup](AGENT_SETUP.md) | [Architecture and limitations](docs/ARCHITECTURE.md)**
 
-This is an experimental release prepared from a system used in daily work. It has not been independently reviewed or installed end-to-end on a separate clean machine. The code and tools currently use Polish descriptions; support for other languages and clients is not guaranteed.
+## What can you use it for?
+
+- **Revisit an old solution.** An assistant saved the cause of a problem and how it was solved months ago. In a new conversation, it can find that entry and check whether it still applies.
+- **Continue a project.** After a break, an assistant can retrieve saved decisions, progress, and remaining work.
+- **Carry out a task.** Earlier decisions, procedures, and notes can help the assistant continue independently without asking you to repeat every step.
+- **Working agreements.** Save and update how you want the assistant to report, make decisions, or prepare changes.
+- **Procedures and reminders.** Keep a tested sequence of steps, such as making a backup, applying a change, and checking the result.
+- **Work with other assistants.** Agents can use shared entries, including instructions for contacting one another. MemoryHub itself does not connect agents or send messages.
+- **Keep projects organized.** Assign entries to projects so the relevant decisions are easier to find.
+
+## How do you use it?
+
+Once MemoryHub is connected to a compatible client, you can ask your assistant:
+
+> “Save how we solved this problem so we can return to it later.”
+
+> “Check what we previously agreed about this project and continue the work.”
+
+The assistant needs access to the relevant entries and must actually use the available tools. You can agree when it should save information. Conversations are not automatically recorded word for word. Verify important entries and procedures against current instructions and sources.
+
+This experimental release is based on a system used in the author's daily work. It has not been independently reviewed or installed end-to-end on a separate clean machine. Antigravity integration and use with other clients require separate verification.
 
 ## Thread Memory in v0.3.0
 

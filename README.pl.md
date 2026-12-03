@@ -1,10 +1,36 @@
 # MemoryHub
 
-MemoryHub to eksperymentalna lokalna pamięć długoterminowa dla asystentów AI. Wykorzystuje SQLite i FTS5 oraz udostępnia narzędzia pamięci przez lekki serwer MCP działający przez standardowe wejście i wyjście. Agent może wyszukać wcześniejsze ustalenia, nie umieszczając całej bazy w każdej rozmowie.
+### Pamięć dla Twojego asystenta AI
+
+Pół roku temu pracowałeś z agentem nad projektem. Rozwiązaliście problem, ustaliliście zasady współpracy i podjęliście ważne decyzje. Dziś zaczynasz nową rozmowę i wracasz do podobnego zadania.
+
+MemoryHub pomaga agentowi **odnaleźć informacje zapisane podczas wcześniejszych rozmów** i wykorzystać je w obecnej pracy. Nie musisz pamiętać, w którym czacie zapadła decyzja, ani ponownie opisywać całej historii. To pamięć projektu, ściągawka i miejsce na sprawdzone procedury.
+
+Aby zapis przydał się w nowym czacie, agent musi wcześniej umieścić go w dostępnej pamięci, na przykład projektowej lub wspólnej. MemoryHub nie przeszukuje automatycznie całej historii rozmów. Zapisy z konkretnego wątku mają własny zakres dostępu.
 
 **[Instalacja ręczna](docs/INSTALACJA.md) | [Instalacja z pomocą agenta AI](AGENT_SETUP.md) | [Architektura i ograniczenia](docs/ARCHITECTURE.md) | [English](README.md)**
 
-To eksperymentalna wersja przygotowana na podstawie systemu używanego w codziennej pracy. Nie przeszła niezależnego przeglądu ani pełnej instalacji na osobnym, czystym komputerze. Opisy narzędzi są obecnie po polsku, a działanie z innymi językami i klientami wymaga sprawdzenia.
+## Do czego może się przydać?
+
+- **Powrót do dawnego rozwiązania.** Kilka miesięcy temu agent zapisał przyczynę problemu i skuteczny sposób jego rozwiązania. W nowej rozmowie może odnaleźć ten zapis i sprawdzić, czy pasuje do obecnej sytuacji.
+- **Kontynuowanie projektu.** Po przerwie agent może wrócić do zapisanych decyzji, stanu pracy i spraw, które pozostały do wykonania.
+- **Samodzielna realizacja zadania.** Agent może wykorzystać wcześniejsze ustalenia, procedury i wskazówki, by kontynuować pracę bez ponownego wyjaśniania każdego kroku.
+- **Zasady współpracy.** Można zachować ustalenia o sposobie raportowania, podejmowania decyzji czy przygotowywania zmian, a później je aktualizować.
+- **Procedury i ściągawki.** Sprawdzoną kolejność czynności, na przykład przygotowanie kopii, wykonanie zmiany i kontrolę wyniku, można zachować na przyszłość.
+- **Współpraca agentów.** Kilku agentów może korzystać ze wspólnych ustaleń. Można też zapisać sposób kontaktu z drugim agentem. Sam MemoryHub nie łączy agentów ani nie przesyła im wiadomości.
+- **Wiele projektów.** Informacje można przypisać do projektu, żeby łatwiej odnaleźć ustalenia dotyczące właściwej sprawy.
+
+## Jak z tego korzystać?
+
+Po podłączeniu MemoryHuba do zgodnego klienta możesz powiedzieć agentowi:
+
+> „Zapisz, jak rozwiązaliśmy ten problem, żebyśmy mogli do tego wrócić.”
+
+> „Sprawdź, co wcześniej ustaliliśmy w sprawie tego projektu, i kontynuuj pracę.”
+
+Agent musi używać udostępnionych narzędzi i mieć dostęp do właściwych zapisów. Możecie ustalić, co i kiedy powinien zapisywać. Całe rozmowy nie są automatycznie utrwalane słowo po słowie. Ważne informacje i procedury trzeba sprawdzić pod kątem aktualności; pamięć nie zastępuje obowiązujących instrukcji ani źródeł.
+
+To wersja eksperymentalna używana w codziennej pracy autora. Nie przeszła niezależnego przeglądu ani pełnej instalacji na osobnym, czystym komputerze. Integracja Antigravity i działanie z innymi klientami wymagają osobnego sprawdzenia.
 
 ## Co potrafi
 
